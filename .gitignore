@@ -1,0 +1,20 @@
+.env
+.venv/
+csiro/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Project data and artifacts
+data/
+artifacts/
+submissions/
+
+# IDE
+.idea/
+.vscode/
+
+# Jupyter
+.ipynb_checkpoints/

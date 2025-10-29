@@ -1,0 +1,141 @@
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  train_csv: data/raw/train.csv
+  test_csv: data/raw/test.csv
+  train_images: data/raw/train
+  test_images: data/raw/test
+  sample_submission: data/raw/sample_submission.csv
+  artifacts_dir: artifacts
+  oof_dir: artifacts/oof
+  models_dir: artifacts/models
+  logs_dir: artifacts/logs
+  submissions_dir: submissions
+
+cv:
+  n_splits: 5
+  group_col: image_path
+  shuffle: true
+  random_state: 42
+  scoring: r2
+
+targets:
+  names:
+    - Dry_Clover_g
+    - Dry_Dead_g
+    - Dry_Green_g
+    - Dry_Total_g
+    - GDM_g
+  transform: log1p
+  inverse_transform: expm1
+  clip_min: 0.0
+
+features:
+  tabular:
+    numeric:
+      - Pre_GSHH_NDVI
+      - Height_Ave_cm
+    categorical:
+      - State
+      - Species
+  image:
+    size: 256
+    channels: 3
+
+model:
+  tabular:
+    framework: lightgbm
+    params:
+      objective: regression
+      metric: rmse
+      learning_rate: 0.05
+      num_leaves: 31
+      feature_fraction: 0.9
+      bagging_fraction: 0.8
+      bagging_freq: 1
+      min_data_in_leaf: 20
+      max_depth: -1
+      reg_alpha: 0.0
+      reg_lambda: 0.1
+      random_state: 42
+    training:
+      num_boost_round: 500
+      early_stopping_rounds: 100
+  vision:
+    framework: pytorch
+    backbone: efficientnet_b0
+    pretrained: true
+    img_size: 256
+    batch_size: 16
+    num_workers: 2
+    epochs: 20
+    early_stopping_patience: 5
+    optimizer:
+      name: adamw
+      lr: 0.0002
+      weight_decay: 0.0001
+    scheduler:
+      name: cosine
+      warmup_epochs: 1
+    precision: fp16
+    gradient_clip_val: 1.0
+    loss:
+      name: mse
+    augmentations:
+      train:
+        - name: Resize
+          params:
+            height: 288
+            width: 288
+        - name: RandomResizedCrop
+          params:
+            height: 256
+            width: 256
+            scale: [0.8, 1.0]
+        - name: HorizontalFlip
+          params:
+            p: 0.5
+        - name: VerticalFlip
+          params:
+            p: 0.5
+        - name: ColorJitter
+          params:
+            brightness: 0.1
+            contrast: 0.1
+            saturation: 0.1
+            hue: 0.05
+        - name: Normalize
+          params:
+            mean: [0.485, 0.456, 0.406]
+            std: [0.229, 0.224, 0.225]
+      valid:
+        - name: Resize
+          params:
+            height: 256
+            width: 256
+        - name: CenterCrop
+          params:
+            height: 256
+            width: 256
+        - name: Normalize
+          params:
+            mean: [0.485, 0.456, 0.406]
+            std: [0.229, 0.224, 0.225]
+
+tta:
+  enabled: true
+  transforms:
+    - HorizontalFlip
+    - VerticalFlip
+  merge: mean
+
+blend:
+  weights:
+    vision: 0.17
+    tabular: 0.83
+
+logging:
+  level: INFO
+  save_metrics: true
+  save_curves: true
